@@ -4,7 +4,8 @@
 Queries the Overpass API for drivable roads (and hospitals) inside a bounding
 box, converts them into a compact directed graph in local metres, keeps the
 largest strongly connected component (so every vehicle can always reach every
-destination) and writes a JSON file loadable by sdnv.world.Map.
+destination) and writes a JSON file loadable by sdnv.world.Map: one record per
+line, with an `about` block that explains the columns and a `stats` summary.
 
 Usage:
   python3 tools/fetch_map.py --bbox 37.9705,23.7220,37.9875,23.7520 \
@@ -216,6 +217,70 @@ def build(data, bbox, name):
     }
 
 
+def enrich(m):
+    """Add the parts meant for people (about, stats, junction of each POI); sdnv.world.Map ignores them."""
+    classes = {rank: cls for cls, rank in CLASS_RANK.items()}
+    classes[0] = 'other'
+    nodes, (lat0, lon0), (kx, ky) = m['nodes'], m['origin'], m['scale']
+    km, roads = {}, {}
+    for u, v, _spd, _lanes, rank, ni, mid in m['edges']:
+        pts = [nodes[u]] + mid + [nodes[v]]
+        km[rank] = km.get(rank, 0.0) + sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) / 1000.0
+        for n in (u, v):
+            if m['names'][ni]:
+                roads.setdefault(n, set()).add(m['names'][ni])
+    pois = []
+    for p in m['pois']:
+        x, y = nodes[p['node']]
+        pois.append(dict(p, roads=sorted(roads.get(p['node'], ())),
+                         ll=[round(lat0 + y / ky, 6), round(lon0 + x / kx, 6)]))
+    return {
+        'name': m['name'],
+        'attribution': m['attribution'],
+        'about': {
+            'source': 'OpenStreetMap, built by tools/fetch_map.py',
+            'origin': '[lat, lon] of the south-west corner, where x = y = 0',
+            'scale': '[metres per degree of longitude, metres per degree of latitude]',
+            'bbox': '[south, west, north, east] in degrees',
+            'size': '[width, height] in metres',
+            'pois': 'node = nearest junction; roads and ll ([lat, lon]) describe that junction, not the building',
+            'names': 'street names; the position in the list (from 0) is the name index used by edges, "" = unnamed',
+            'nodes': 'junctions as [x east, y north] in metres; the position in the list (from 0) is the node id',
+            'edges': 'one direction of travel each: [from node, to node, speed limit m/s, lanes, road class, '
+                     'name index, [[x, y] of each bend]]',
+            'road_class': {str(rank): classes[rank] for rank in sorted(classes)},
+        },
+        'stats': {
+            'junctions': len(nodes),
+            'directed_edges': len(m['edges']),
+            'directed_km': round(sum(km.values()), 1),
+            'directed_km_by_class': {classes[r]: round(km[r], 1) for r in sorted(km, reverse=True)},
+            'named_streets': len({m['names'][e[5]] for e in m['edges']} - {''}),
+            'hospitals': sum(1 for p in pois if p['type'] == 'hospital'),
+        },
+        'origin': m['origin'], 'scale': m['scale'], 'bbox': m['bbox'], 'size': m['size'],
+        'pois': pois, 'names': m['names'], 'nodes': nodes, 'edges': m['edges'],
+    }
+
+
+def dumps(m):
+    """JSON with one record per line: readable, and a changed road shows up as a one-line diff."""
+    def js(x):
+        return json.dumps(x, ensure_ascii=False)
+
+    parts = []
+    for key, val in m.items():
+        if key in ('about', 'stats'):
+            rows, ends = [f'{js(k)}: {js(v)}' for k, v in val.items()], '{}'
+        elif key in ('pois', 'names', 'nodes', 'edges') and val:
+            rows, ends = [js(x) for x in val], '[]'
+        else:
+            parts.append(f'  {js(key)}: {js(val)}')
+            continue
+        parts.append(f'  {js(key)}: {ends[0]}\n    ' + ',\n    '.join(rows) + f'\n  {ends[1]}')
+    return '{\n' + ',\n'.join(parts) + '\n}\n'
+
+
 def main():
     ap = argparse.ArgumentParser(description='Build an SDNV map from OpenStreetMap')
     ap.add_argument('--bbox', required=True, help='S,W,N,E in degrees')
@@ -230,14 +295,14 @@ def main():
     if len(bbox) != 4:
         sys.exit('bbox must be S,W,N,E')
     if args.raw:
-        with open(args.raw) as f:
+        with open(args.raw, encoding='utf-8') as f:
             data = json.load(f)
     else:
         print(f'[fetch_map] querying Overpass for {args.bbox} ...')
         data = overpass(bbox, args.classes.split(','), args.endpoint)
-    m = build(data, bbox, args.name)
-    with open(args.out, 'w') as f:
-        json.dump(m, f, separators=(',', ':'), ensure_ascii=False)
+    m = enrich(build(data, bbox, args.name))
+    with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(dumps(m))
     print(f'[fetch_map] {len(m["nodes"])} nodes, {len(m["edges"])} directed edges, '
           f'{len(m["pois"])} hospitals → {args.out}')
 
