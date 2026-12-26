@@ -27,6 +27,13 @@ PARAMS = {
     'alert_range':         ('SDNV_ALERT_RANGE', 150.0),        # V2I yield alert ahead of an EV (sdnv)
     'siren_range':         ('SDNV_SIREN_RANGE', 25.0),         # audible-only awareness (baseline)
     'preempt_range':       ('SDNV_PREEMPT_RANGE', 250.0),      # signal pre-emption look-ahead
+    # network priority: decided by the measured beacon rate (sdnv/priority.py)
+    'beacon_hz':           ('SDNV_BEACON_HZ', 1.0),            # awareness beacons/s, any vehicle
+    'beacon_ev_hz':        ('SDNV_BEACON_EV_HZ', 10.0),        # same beacon while an ambulance/police car is dispatched
+    'prio_on_hz':          ('SDNV_PRIO_ON_HZ', 5.0),           # controller grants priority at this measured rate
+    'prio_off_hz':         ('SDNV_PRIO_OFF_HZ', 3.0),          # and releases it below this one (hysteresis)
+    'beacon_window':       ('SDNV_BEACON_WINDOW', 1.0),        # s, sliding window of the rate measurement
+    'stats_poll':          ('SDNV_STATS_POLL', 0.2),           # s between controller polls of the RSU counters
     # traffic profile (mirrors sdnv-mininet-project params_scale_v6.env)
     'emergency_rate':      ('EMERGENCY_RATE', '10m'),
     'bg_mbit':             ('SDNV_BG_MBIT', 8.0),              # background TCP offered per vehicle
@@ -55,6 +62,7 @@ PORTS = {
     'probe_hp': int(os.environ.get('SDNV_LATENCY_PORT', 5003)),
     'probe_be': int(os.environ.get('SDNV_BE_LATENCY_PORT', 5004)),
     'emapt': int(os.environ.get('SDNV_EMAPT_PORT', 6000)),
+    'beacon': int(os.environ.get('SDNV_BEACON_PORT', 5005)),
     'mqtt': 1883,
 }
 
@@ -84,6 +92,7 @@ def load(overrides=None):
     cfg['emergency_mbit'] = rate_mbit(cfg['emergency_rate'])
     cfg['vehicles'] = max(1, cfg['vehicles'])
     cfg['emergency'] = max(0, min(cfg['emergency'], cfg['vehicles']))
+    cfg['prio_off_hz'] = min(cfg['prio_off_hz'], cfg['prio_on_hz'])
     if cfg['scenario'] not in ('baseline', 'sdnv'):
         cfg['scenario'] = 'sdnv'
     return cfg

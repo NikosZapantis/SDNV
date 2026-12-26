@@ -24,8 +24,9 @@ from sdnv.runner import Runner               # noqa: E402
 from sdnv.world import World                 # noqa: E402
 
 T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}
-METRICS = ('ev_kmh', 'ev_time_s', 'ev_red', 'ev_stops', 'em_latency_ms', 'em_tput_mbps', 'em_loss_pct',
-           'be_latency_ms', 'suppression_pct', 'policy_reaction_ms', 'emapt_p90', 'mqtt_latency_ms', 'missions')
+METRICS = ('ev_kmh', 'ev_time_s', 'ev_red', 'ev_stops', 'ev_beacon_hz', 'ev_prio_s', 'em_latency_ms',
+           'em_tput_mbps', 'em_loss_pct', 'be_latency_ms', 'suppression_pct',
+           'policy_reaction_ms', 'emapt_p90', 'mqtt_latency_ms', 'missions')
 
 
 def _mean(xs):
@@ -43,7 +44,8 @@ def one_run(scenario, vehicles, seed, duration, base):
         'scenario': scenario, 'vehicles': vehicles, 'seed': seed, 'missions': len(ms),
         'ev_kmh': _mean(m['kmh'] for m in ms), 'ev_time_s': _mean(m['time_s'] for m in ms),
         'ev_red': _mean(m['red'] for m in ms), 'ev_stops': _mean(m['stops'] for m in ms),
-        **{k: _mean(r[k] for r in active) for k in ('em_latency_ms', 'em_tput_mbps', 'em_loss_pct',
+        'ev_prio_s': _mean(m['prio_s'] for m in ms),
+        **{k: _mean(r[k] for r in active) for k in ('ev_beacon_hz', 'em_latency_ms', 'em_tput_mbps', 'em_loss_pct',
                                                     'suppression_pct', 'policy_reaction_ms', 'emapt_p90')},
         'be_latency_ms': _mean(r['be_latency_ms'] for r in rows),
         'mqtt_latency_ms': _mean(r['mqtt_latency_ms'] for r in rows),
@@ -96,11 +98,12 @@ def main():
     write(os.path.join(args.out, f'batch_{ts}_runs.csv'), runs)
     summary = summarise(runs)
     write(os.path.join(args.out, f'batch_{ts}_summary.csv'), summary)
-    print(f'\n{"veh":>4} {"scenario":9} {"EV km/h":>9} {"red":>6} {"EV lat ms":>10} {"EV loss%":>9} '
-          f'{"supp%":>7} {"EMAPT90":>8}')
+    print(f'\n{"veh":>4} {"scenario":9} {"EV km/h":>9} {"red":>6} {"pkt/s":>6} {"prio s":>7} '
+          f'{"EV lat ms":>10} {"EV loss%":>9} {"supp%":>7} {"EMAPT90":>8}')
     for r in summary:
         f = lambda k, w, d=1: f'{r[k]:{w}.{d}f}' if r[k] is not None else ' ' * (w - 1) + '—'
-        print(f'{r["vehicles"]:>4} {r["scenario"]:9} {f("ev_kmh", 9)} {f("ev_red", 6, 2)} {f("em_latency_ms", 10)} '
+        print(f'{r["vehicles"]:>4} {r["scenario"]:9} {f("ev_kmh", 9)} {f("ev_red", 6, 2)} {f("ev_beacon_hz", 6)} '
+              f'{f("ev_prio_s", 7, 2)} {f("em_latency_ms", 10)} '
               f'{f("em_loss_pct", 9)} {f("suppression_pct", 7)} {f("emapt_p90", 8)}')
     print(f'\nresults → {args.out}/batch_{ts}_{{runs,summary}}.csv')
 

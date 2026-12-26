@@ -6,10 +6,12 @@ One World instance is the single source of truth for mobility in both modes:
          onto a Mininet-WiFi station, so radio association, tc policies and
          measured traffic follow the vehicles on the map.
 
-RSU logic (scenario "sdnv"):
-  * ECM      — an RSU serving an emergency vehicle (siren on) enters Emergency
-               Control Mode: the EV gets the high-priority policy, every other
-               vehicle in the cell becomes a throttled helper (sdnv-mininet v6).
+RSU logic (scenario "sdnv"). Network priority never follows from the siren: a
+dispatched EV raises its beacon rate, the controller measures it and hands back
+`grants` (sdnv/priority.py). Everything below applies to granted vehicles only.
+  * ECM      — an RSU serving a granted vehicle enters Emergency Control Mode:
+               that vehicle gets the high-priority policy, every other vehicle
+               in the cell becomes a throttled helper (sdnv-mininet v6).
   * pre-emption — signalised RSU intersections on the EV route within range
                switch to green for the EV approach and hold it until it passes.
   * V2I yield — vehicles in coverage ahead of the EV are alerted early, slow
@@ -22,6 +24,7 @@ the venv Python (Flask / Ryu).
 """
 
 import bisect
+import collections
 import heapq
 import json
 import math
@@ -31,6 +34,7 @@ DT = 0.1                 # physics step (s)
 CAR_LEN = 4.5
 LANE_OFF = 1.8           # right-hand traffic: draw vehicles right of the centreline
 PULL_OFF = 2.6           # extra lateral offset when yielding / parked
+HOLD_HZ = 2.0            # a competing EV needs a rate this much higher to take over a pre-empted signal
 LOOK = 140.0             # car-following look-ahead (m)
 STOP_LINE = 7.0          # stop line distance before the intersection centre
 MIN_GREEN, ALL_RED = 3.0, 1.5
@@ -161,13 +165,15 @@ class Signal:
 
 
 class RSU:
-    __slots__ = ('idx', 'id', 'node', 'x', 'y', 'range', 'signal', 'evs', 'members', 'ecm_since', 'ecm_seq')
+    __slots__ = ('idx', 'id', 'node', 'x', 'y', 'range', 'signal', 'evs', 'hp', 'members',
+                 'ecm_since', 'ecm_seq')
 
     def __init__(self, idx, node, xy, rng_m, signal):
         self.idx, self.id, self.node = idx, f'RSU-{idx + 1}', node
         self.x, self.y = xy
         self.range, self.signal = rng_m, signal
-        self.evs, self.members, self.ecm_since, self.ecm_seq = [], [], None, 0
+        self.evs, self.hp = [], []   # dispatched EVs in the cell / vehicles the controller prioritises
+        self.members, self.ecm_since, self.ecm_seq = [], None, 0
 
 
 class Vehicle:
@@ -197,7 +203,9 @@ class World:
         self.t = 0.0
         self.scenario = cfg['scenario']
         self.events, self.alerts, self.missions = [], [], []
-        self.counters = {'handovers': 0, 'yields': 0, 'preemptions': 0, 'dispatches': 0, 'ecm': 0}
+        self.counters = {'handovers': 0, 'yields': 0, 'preemptions': 0, 'dispatches': 0, 'ecm': 0, 'grants': 0}
+        self.grants = {}                                  # vehicle id → measured beacon rate, set by the controller
+        self.detections = collections.deque(maxlen=20)    # ms from the first fast beacon in coverage to the grant
         self._mission_id = 0
         self.signals = {}
         self.rsus = self._place_rsus(int(cfg['rsus']), float(cfg['rsu_range']))
@@ -315,11 +323,35 @@ class World:
 
     def set_scenario(self, scenario):
         if scenario in ('baseline', 'sdnv') and scenario != self.scenario:
-            self.scenario = scenario
+            self.scenario, self.grants = scenario, {}
             for v in self.vehicles:
                 if v.mission:
                     v.mission['scenario'] = 'mixed'
+                    v.mission['heard'] = self.t if v.rsu is not None else None   # detection starts over
             self.log(f'Scenario switched to {scenario.upper()}', 'warn')
+
+    def beacon_hz(self, v):
+        """Beacons/s the vehicle sends now: the only thing a dispatch changes on the network side."""
+        if v.parked:
+            return 0.0
+        return self.cfg['beacon_ev_hz'] if v.siren else self.cfg['beacon_hz']
+
+    def set_grants(self, grants):
+        """Controller decision: {vehicle id: measured beacon rate} of every prioritised source."""
+        for vid, rate in grants.items():
+            if vid in self.grants:
+                continue
+            self.counters['grants'] += 1
+            m, took = self.find(vid).mission, ''
+            if m and m['prio_s'] is None and m['heard'] is not None:
+                m['prio_s'] = round(self.t - m['heard'], 1)
+                self.detections.append(m['prio_s'] * 1000.0)
+                took = f' after {m["prio_s"]:.1f}s'
+            self.log(f'{vid}: {rate:.0f} beacons/s measured → priority granted{took}', 'ecm')
+        for vid in self.grants:
+            if vid not in grants:
+                self.log(f'{vid}: under {self.cfg["prio_off_hz"]:g} beacons/s measured → priority released', 'ecm')
+        self.grants = dict(grants)
 
     def dispatch(self, vid=None):
         v = self.find(vid) if vid else None
@@ -346,7 +378,8 @@ class World:
         self._mission_id += 1
         v.siren = True
         v.mission = {'n': self._mission_id, 'id': v.id, 'dest': label, 'start': self.t, 'dist_m': round(length),
-                     'scenario': self.scenario, 'stops': 0, 'red': 0, 'stopped': False, 'sig': None}
+                     'scenario': self.scenario, 'stops': 0, 'red': 0, 'stopped': False, 'sig': None,
+                     'heard': None, 'prio_s': None}
         self.counters['dispatches'] += 1
         self.log(f'{v.id} dispatched → {label} ({length / 1000:.2f} km)', 'ev')
         return v
@@ -418,29 +451,36 @@ class World:
         sirens = [v for v in self.vehicles if v.siren]
         # ECM per RSU cell
         for r in self.rsus:
-            r.evs, r.members = [], []
+            r.evs, r.hp, r.members = [], [], []
         for v in self.vehicles:
             if v.rsu is not None:
-                self.rsus[v.rsu].members.append(v)
+                r = self.rsus[v.rsu]
+                r.members.append(v)
                 if v.siren:
-                    self.rsus[v.rsu].evs.append(v)
+                    r.evs.append(v)
+                if sdnv and v.id in self.grants:
+                    r.hp.append(v)
         for r in self.rsus:
-            on = sdnv and bool(r.evs)
+            on = bool(r.hp)
             if on and r.ecm_since is None:
                 r.ecm_since, r.ecm_seq = self.t, r.ecm_seq + 1
                 self.counters['ecm'] += 1
-                self.log(f'{r.id}: ECM ON for {", ".join(e.id for e in r.evs)} '
-                         f'({len(r.members) - len(r.evs)} helpers throttled)', 'ecm')
+                self.log(f'{r.id}: ECM ON for {", ".join(e.id for e in r.hp)} '
+                         f'({len(r.members) - len(r.hp)} helpers throttled)', 'ecm')
             elif not on and r.ecm_since is not None:
                 self.log(f'{r.id}: ECM OFF after {self.t - r.ecm_since:.1f}s', 'ecm')
                 r.ecm_since = None
         for v in self.vehicles:
-            if v.siren:
-                v.policy = 'ev' if sdnv else 'flat'
+            if v.rsu is not None and v in self.rsus[v.rsu].hp:
+                v.policy = 'ev'
+            elif v.siren:
+                v.policy = 'flat'                  # baseline, or not (yet) recognised by the controller
             elif sdnv and v.rsu is not None and self.rsus[v.rsu].ecm_since is not None:
                 v.policy = 'helper'
             else:
                 v.policy = 'bg'
+            if v.siren and v.rsu is not None and v.mission['heard'] is None:
+                v.mission['heard'] = self.t
             # emergency awareness broadcast whenever an EV joins a cell (both scenarios → EMAPT)
             if v.siren and v.rsu is not None and v.alert_rsu != v.rsu:
                 v.alert_rsu, v.alert_seq = v.rsu, v.alert_seq + 1
@@ -449,26 +489,29 @@ class World:
                                     't': self.t, 'helpers': [o.id for o in helpers]})
             elif not v.siren:
                 v.alert_rsu = None
-        # signal pre-emption (V2I: EV must be connected to an RSU)
+        # signal pre-emption (V2I: granted and connected to an RSU). Between competing EVs the
+        # higher measured beacon rate wins; the current holder keeps the signal on small differences.
         wanted = {}
-        if sdnv:
-            for ev in sirens:
-                if ev.rsu is None:
-                    continue
-                for dist, e, _ri in self._ahead(ev, self.cfg['preempt_range']):
-                    sig = self.signals.get(e.v)
-                    if sig and dist <= self.cfg['preempt_range'] and e.v not in wanted:
-                        wanted[e.v] = (ev.id, sig.group[e.id])
+        for ev in sirens:
+            if ev.policy != 'ev':
+                continue
+            for dist, e, _ri in self._ahead(ev, self.cfg['preempt_range']):
+                sig = self.signals.get(e.v)
+                if sig and dist <= self.cfg['preempt_range']:
+                    holds = sig.preempt is not None and sig.preempt[0] == ev.id
+                    rank = self.grants[ev.id] + (HOLD_HZ if holds else 0.0)
+                    if e.v not in wanted or rank > wanted[e.v][0]:
+                        wanted[e.v] = (rank, (ev.id, sig.group[e.id]))
         for node, sig in self.signals.items():
-            req = wanted.get(node)
+            req = wanted[node][1] if node in wanted else None
             if req and (sig.preempt is None or sig.preempt[0] != req[0]):
                 self.counters['preemptions'] += 1
                 self.log(f'Signal {self.sig_name[node]} pre-empted for {req[0]}', 'sig')
             sig.preempt = req
-        # yielding: V2I alert (sdnv, in coverage) or siren-only awareness (baseline / no coverage)
+        # yielding: V2I alert (granted, in coverage) or siren-only awareness (baseline / not granted)
         noticed = set()
         for ev in sirens:
-            v2i = sdnv and ev.rsu is not None
+            v2i = ev.policy == 'ev'
             horizon = self.cfg['alert_range'] if v2i else self.cfg['siren_range']
             for dist, e, _ri in self._ahead(ev, horizon):
                 base = dist - e.length          # distance from the EV to the start of edge e
@@ -596,6 +639,7 @@ class World:
             dur = self.t - m['start']
             rec = {'n': m['n'], 'id': v.id, 'dest': m['dest'], 'scenario': m['scenario'], 'dist_m': m['dist_m'],
                    'time_s': round(dur, 1), 'stops': m['stops'], 'red': m['red'],
+                   'prio_s': m['prio_s'],
                    'kmh': round(m['dist_m'] / max(dur, 1e-6) * 3.6, 1)}
             self.missions.append(rec)
             del self.missions[:-50]
@@ -670,7 +714,8 @@ class World:
                 routes[v.id] = [[round(a, 5), round(b, 5)] for a, b in pts]
         active = [{'n': v.mission['n'], 'id': v.id, 'dest': v.mission['dest'], 'scenario': v.mission['scenario'],
                    'dist_m': v.mission['dist_m'], 'time_s': round(self.t - v.mission['start'], 1),
-                   'stops': v.mission['stops'], 'red': v.mission['red'], 'active': True}
+                   'stops': v.mission['stops'], 'red': v.mission['red'],
+                   'prio_s': v.mission['prio_s'], 'active': True}
                   for v in self.vehicles if v.mission]
         return {
             't': round(self.t, 1),

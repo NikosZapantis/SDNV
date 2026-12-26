@@ -31,7 +31,8 @@ class Runner:
         d = self.world.describe()
         d['mode'], d['modeled'] = self.backend.mode, self.backend.modeled
         d['config'] = {k: self.cfg[k] for k in ('vehicles', 'emergency', 'rsus', 'rsu_range', 'seed',
-                                                 'auto_dispatch', 'signals')}
+                                                 'auto_dispatch', 'signals', 'beacon_hz', 'beacon_ev_hz',
+                                                 'prio_on_hz')}
         d['config'].update(scenario=self.world.scenario, speed=self.speed, dynamic=self.backend.dynamic,
                            vehicles=len(self.world.vehicles))
         return d
@@ -111,8 +112,9 @@ class Runner:
 
 
 KPI_FIELDS = ('t', 'scenario', 'em_latency_ms', 'em_jitter_ms', 'em_tput_mbps', 'em_loss_pct', 'be_latency_ms',
-              'be_tput_mbps', 'suppression_pct', 'policy_reaction_ms', 'emapt_p50', 'emapt_p90', 'emapt_p100',
-              'mqtt_latency_ms', 'coverage_pct', 'ecm_cells', 'active_evs', 'handovers', 'yields', 'preemptions')
+              'be_tput_mbps', 'suppression_pct', 'ev_beacon_hz', 'detect_ms', 'policy_reaction_ms', 'emapt_p50',
+              'emapt_p90', 'emapt_p100', 'mqtt_latency_ms', 'coverage_pct', 'ecm_cells', 'active_evs',
+              'handovers', 'yields', 'preemptions')
 
 
 def kpi_row(stats):
