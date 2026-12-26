@@ -11,6 +11,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 VENV="${SDNV_VENV:-$HOME/sdv-venv}"
+PY="$VENV/bin/python"
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) PY="$VENV/Scripts/python.exe" ;; esac   # Windows (Git Bash)
+export PYTHONUTF8=1          # logs and tables use → and —, which the Windows default encoding rejects
 PID=logs/dashboard.pid
 LOG=logs/dashboard.log
 mkdir -p logs
@@ -27,12 +30,12 @@ mode="${1:-sim}"
 shift || true
 case "$mode" in
   sim)
-    [ -x "$VENV/bin/python" ] || { echo "venv not found at $VENV, run ./install.sh first"; exit 1; }
+    [ -x "$PY" ] || { echo "venv not found at $VENV, run ./install.sh first"; exit 1; }
     stop >/dev/null
-    nohup "$VENV/bin/python" -m dashboard.app --mode sim "$@" >"$LOG" 2>&1 &
+    nohup "$PY" -m dashboard.app --mode sim "$@" >"$LOG" 2>&1 &
     echo $! >"$PID"
     for _ in $(seq 1 50); do
-      url=$(grep -o 'http://[^ ]*' "$LOG" 2>/dev/null | head -1) && [ -n "$url" ] && break
+      url=$(grep -o 'http://[^[:space:]]*' "$LOG" 2>/dev/null | head -1) && [ -n "$url" ] && break
       kill -0 "$(cat "$PID")" 2>/dev/null || { cat "$LOG"; exit 1; }
       sleep 0.2
     done
@@ -47,7 +50,7 @@ case "$mode" in
     ;;
   emu)
     echo "emu mode needs Linux + Mininet-WiFi (root); the orchestrator (emulator/) is not implemented yet."
-    echo "The dashboard can already attach to it: $VENV/bin/python -m dashboard.app --mode emu"
+    echo "The dashboard can already attach to it: $PY -m dashboard.app --mode emu"
     exit 1
     ;;
   *)

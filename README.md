@@ -83,7 +83,7 @@ The `sdnv/` core is pure Python 3.8+ standard library (no root). The dashboard n
 # Live dashboard in simulation mode (background) → prints the URL, logs in logs/dashboard.log
 ./install.sh
 ./run.sh sim                      # extra flags pass through: --vehicles 40 --rsus 12 --speed 2 --scenario baseline
-./run.sh stop
+./run.sh stop                     # on Windows run these scripts in Git Bash or WSL
 
 # Baseline vs SDNV sweep (simulation, ≈300× real time) → results/batch_<ts>_{runs,summary}.csv
 ./run.sh batch --vehicles 10,20,30 --runs 5 --duration 900

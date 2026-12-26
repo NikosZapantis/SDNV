@@ -1,4 +1,5 @@
 # dashboard (venv Python); the sdnv/ core is standard library only
 flask>=3.0
 flask-socketio>=5.3
-simple-websocket>=1.0
+simple-websocket>=1.0; python_version >= "3.10"
+simple-websocket>=1.0,<1.3; python_version < "3.10"   # 1.3 needs 3.10 syntax
