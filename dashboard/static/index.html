@@ -102,6 +102,9 @@
         <label>RSU range (m) <input name="rsu_range" type="number" min="50" max="1500" step="10"></label>
         <label>Auto-dispatch (s, 0 = off) <input name="auto_dispatch" type="number" min="0" max="3600"></label>
         <label>Seed <input name="seed" type="number" min="0"></label>
+        <label>Beacons/s, normal <input name="beacon_hz" type="number" min="0.1" max="50" step="any"></label>
+        <label>Beacons/s, dispatched EV <input name="beacon_ev_hz" type="number" min="0.1" max="50" step="any"></label>
+        <label>Priority from (beacons/s) <input name="prio_on_hz" type="number" min="0.5" max="50" step="any"></label>
         <label>Scenario
           <select name="scenario"><option value="sdnv">SDNV</option><option value="baseline">Baseline</option></select>
         </label>

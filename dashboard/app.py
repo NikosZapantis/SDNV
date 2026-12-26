@@ -31,7 +31,8 @@ from sdnv.world import World                 # noqa: E402
 
 # config-panel keys a sim restart accepts, with sane bounds for an interactive map
 RESTART = {'vehicles': (1, 200), 'emergency': (0, 20), 'rsus': (1, 40), 'rsu_range': (50, 1500),
-           'seed': (0, 10 ** 6), 'auto_dispatch': (0, 3600), 'scenario': None, 'signals': None}
+           'seed': (0, 10 ** 6), 'auto_dispatch': (0, 3600), 'beacon_hz': (0.1, 50), 'beacon_ev_hz': (0.1, 50),
+           'prio_on_hz': (0.5, 50), 'scenario': None, 'signals': None}
 
 app = Flask(__name__, static_folder='static', static_url_path='/static')
 sio = SocketIO(app, async_mode='threading')
@@ -145,7 +146,8 @@ def main():
     ap.add_argument('--mode', choices=('sim', 'emu'), default=os.environ.get('SDNV_MODE', 'sim'))
     ap.add_argument('--host', default=os.environ.get('SDNV_DASH_HOST', '127.0.0.1'))
     ap.add_argument('--port', type=int)
-    for key in ('map', 'scenario', 'vehicles', 'emergency', 'rsus', 'rsu_range', 'seed', 'auto_dispatch', 'speed'):
+    for key in ('map', 'scenario', 'vehicles', 'emergency', 'rsus', 'rsu_range', 'seed', 'auto_dispatch', 'speed',
+                'beacon_hz', 'beacon_ev_hz', 'prio_on_hz'):
         ap.add_argument('--' + key.replace('_', '-'), dest=key)
     args = ap.parse_args()
 

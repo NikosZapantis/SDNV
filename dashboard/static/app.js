@@ -15,6 +15,8 @@ const KIND = ['car', 'ambulance', 'police'];
 const SIG = { G: '#1fbf4a', g: '#1fbf4a', Y: '#f5b800', R: '#e34948' };
 const KPIS = [
   // key, label, unit, decimals
+  ['ev_beacon_hz', 'EV beacons rcvd', '/s', 1],
+  ['detect_ms', 'Rate → priority', 'ms', 0],
   ['em_latency_ms', 'EV latency', 'ms', 1],
   ['em_jitter_ms', 'EV jitter', 'ms', 1],
   ['em_tput_mbps', 'EV throughput', 'Mbit/s', 1],
@@ -150,7 +152,7 @@ function renderKpis(k) {
 function renderCounters(s) {
   const c = s.counters || {};
   const k = s.kpi || {};
-  const items = [['Dispatches', c.dispatches], ['ECM activations', c.ecm], ['Pre-emptions', c.preemptions],
+  const items = [['Dispatches', c.dispatches], ['Priority grants', c.grants], ['ECM activations', c.ecm], ['Pre-emptions', c.preemptions],
     ['Yields', c.yields], ['Handovers', c.handovers], ['Telemetry msgs', k.msgs]];
   $('#counters').innerHTML = items.map(([l, v]) => `<span>${l} <b>${v ?? 0}</b></span>`).join('');
 }
@@ -160,10 +162,10 @@ function pill(text, cls = text) { return `<span class="pill ${esc(cls)}">${esc(t
 function renderVehicles(s) {
   const rows = [...s.vehicles].sort((a, b) => (b.siren - a.siren) || (KIND.indexOf(b.kind) > 0) - (KIND.indexOf(a.kind) > 0) || a.id.localeCompare(b.id));
   $('#tab-vehicles').innerHTML = `<table><thead><tr><th>Vehicle</th><th>Status</th><th>km/h</th><th>RSU</th><th>Policy</th>` +
-    `<th title="Round-trip time (ms)">RTT</th><th title="Battery (%)">Batt</th></tr></thead><tbody>` +
+    `<th title="Beacons per second measured by the controller">Bcn/s</th><th title="Round-trip time (ms)">RTT</th><th title="Battery (%)">Batt</th></tr></thead><tbody>` +
     rows.map((v) => `<tr class="click${v.id === S.sel ? ' sel' : ''}" data-id="${esc(v.id)}"><td>${esc(v.id)}</td>` +
       `<td>${pill(v.status)}</td><td>${num(v.speed, 0)}</td><td>${esc(v.rsu || '—')}</td><td>${pill(v.policy)}</td>` +
-      `<td>${num(v.net && v.net.rtt)}</td><td>${num(v.battery, 0)}</td></tr>`).join('') + '</tbody></table>';
+      `<td>${num(v.beacon && v.beacon.rx, 0)}</td><td>${num(v.net && v.net.rtt)}</td><td>${num(v.battery, 0)}</td></tr>`).join('') + '</tbody></table>';
 }
 
 function renderRsus(s) {
@@ -178,21 +180,32 @@ function renderRsus(s) {
 function renderMissions(s) {
   if (!s.missions.length) { $('#tab-missions').innerHTML = '<p class="muted">No missions yet. Press “Dispatch EV”.</p>'; return; }
   $('#tab-missions').innerHTML = `<table><thead><tr><th>#</th><th>Vehicle</th><th>Destination</th><th>Scenario</th>` +
-    `<th>Time</th><th>km</th><th>km/h</th><th>Red</th><th>Stops</th></tr></thead><tbody>` +
+    `<th>Time</th><th>km</th><th>km/h</th>` +
+    `<th title="Seconds from the first fast beacon to network priority">Prio s</th><th>Red</th><th>Stops</th></tr></thead><tbody>` +
     s.missions.map((m) => `<tr class="${m.active ? 'active' : ''}"><td>${m.n}</td><td>${esc(m.id)}</td>` +
       `<td title="${esc(m.dest)}">${esc(m.dest.length > 26 ? m.dest.slice(0, 25) + '…' : m.dest)}</td><td>${esc(m.scenario)}</td>` +
       `<td>${fmtT(m.time_s)}</td><td>${num(m.dist_m / 1000, 2)}</td><td>${m.active ? 'en route' : num(m.kmh)}</td>` +
-      `<td>${m.red}</td><td>${m.stops}</td></tr>`).join('') + '</tbody></table>';
+      `<td>${num(m.prio_s)}</td><td>${m.red}</td><td>${m.stops}</td></tr>`).join('') + '</tbody></table>';
+}
+
+// what the controller sees: no vehicle type, only how often each source sends
+function renderBeacons(s) {
+  const rows = s.vehicles.filter((v) => v.beacon).sort((a, b) => b.beacon.rx - a.beacon.rx || a.id.localeCompare(b.id));
+  if (!rows.length) return '';
+  return `<table><thead><tr><th>Beacon source</th><th>Sent/s</th><th>Measured/s</th><th>Flow priority</th></tr></thead><tbody>` +
+    rows.map(({ id, beacon: b }) => `<tr class="${b.prio ? 'active' : ''}"><td>${esc(id)}</td><td>${num(b.tx, 0)}</td>` +
+      `<td>${num(b.rx)}</td><td>${b.prio ?? 'best effort'}</td></tr>`).join('') + '</tbody></table>';
 }
 
 function renderController(s) {
   const c = s.controller || {};
   const flows = c.flows || [];
   $('#tab-controller').innerHTML =
-    `<p class="muted">${c.modeled ? 'Modelled controller (sim mode)' : 'Ryu controller'} · ${c.datapaths ?? 0} datapaths · ${flows.length} priority flows</p>` +
+    `<p class="muted">${c.modeled ? 'Modelled controller (sim mode)' : 'Ryu controller'} · ${c.datapaths ?? 0} datapaths · ${flows.length} flows</p>` +
     (flows.length ? `<table><thead><tr><th>Match</th><th>Prio</th><th>DP</th><th>Note</th></tr></thead><tbody>` +
       flows.map((f) => `<tr><td>${esc(f.match)}</td><td>${f.prio}</td><td>${esc(f.dp)}</td><td>${esc(f.note)}</td></tr>`).join('') +
       '</tbody></table>' : '<p class="muted">No priority flows (baseline scenario).</p>') +
+    renderBeacons(s) +
     `<ul class="log">${(c.events || []).map((e) => `<li class="ecm"><time>${fmtT(e.t)}</time>${esc(e.msg)}</li>`).join('')}</ul>`;
 }
 
@@ -225,13 +238,15 @@ function renderSel() {
   const v = S.sel && S.stats && S.stats.vehicles.find((x) => x.id === S.sel);
   if (!v) { card.hidden = true; return; }
   const n = v.net || {};
+  const b = v.beacon || {};
   const ev = v.kind !== 'car';
   card.hidden = false;
   card.innerHTML = `<div class="sel-h"><h2>${esc(v.id)} <span class="muted">· ${esc(v.kind)} · ${esc(v.node)}</span></h2>` +
     `<button data-op="close" title="Close">✕</button></div><div class="sel-grid">` +
     [['Status', pill(v.status)], ['Speed', `${num(v.speed, 0)} km/h`], ['Road', esc(v.road || '—')],
       ['RSU', esc(v.rsu || 'no coverage')], ['Policy', pill(v.policy)], ['Battery', `${num(v.battery, 0)} %`],
-      ['RTT', `${num(n.rtt)} ms`], ['Throughput', `${num(n.tput, 2)} Mbit/s`], ['Distance', `${num(v.dist_km, 2)} km`]]
+      ['RTT', `${num(n.rtt)} ms`], ['Throughput', `${num(n.tput, 2)} Mbit/s`], ['Distance', `${num(v.dist_km, 2)} km`],
+      ['Beacons sent', `${num(b.tx, 0)} /s`], ['Beacons measured', `${num(b.rx)} /s`], ['Flow priority', b.prio ?? 'best effort']]
       .map(([l, x]) => `<div><span>${l}</span>${x}</div>`).join('') + '</div><div class="sel-actions">' +
     `<button data-op="follow">${S.follow ? 'Stop following' : 'Follow'}</button>` +
     (ev && !v.siren && v.status !== 'parked' ? `<button data-op="dispatch" class="primary">Dispatch</button>` : '') +
