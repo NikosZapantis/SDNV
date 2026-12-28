@@ -7,6 +7,10 @@ results/
 logs/
 *.log
 
+# Firebase build and cache
+dist/
+.firebase/
+
 # OS / editor
 .DS_Store
 .vscode/
