@@ -1,5 +1,7 @@
 # SDNV Live Testbed (work in progress)
 
+**Live site: <https://sdnv.web.app>** (home page and dashboard; the simulation runs in your browser)
+
 A live map of software-defined networked vehicles. It merges two earlier projects:
 
 - **sdnv-mininet-project**: the Mininet-WiFi testbed. RSU access points, a Ryu controller that prioritises emergency traffic, vehicle-side `tc` policies (baseline vs SDNV) and the KPIs (latency, throughput, suppression, policy reaction time, EMAPT).
@@ -16,6 +18,7 @@ The goal is one dashboard with a real OpenStreetMap map. Vehicles drive on real 
 | Network model for simulation mode (`sdnv/netmodel.py`) | done |
 | Priority from beacon frequency (`sdnv/priority.py`) | done (sim; same classifier planned for Ryu) |
 | Real-time runner and orchestrator↔dashboard link (`sdnv/runner.py`, `sdnv/hub.py`) | done |
+| Public site without a server: the simulation in the browser (`sdnv/browser.py`, `dashboard/static/browser/`) | done |
 | Headless baseline-vs-SDNV sweep (`sdnv/batch.py`) | done |
 | Dashboard: Leaflet map, KPIs, latency chart, controls, config panel (`dashboard/`) | done (sim; emu relay ready) |
 | Home page: the idea, how the testbed works, the people (`dashboard/static/index.html`, `home/`) | done |
@@ -101,6 +104,22 @@ The home page is at `/` and the dashboard at `/dashboard`. The map behind the ho
 The server listens on `SDNV_DASH_PORT` (7000) and moves to the next free port if it's taken. On macOS the AirPlay Receiver holds 7000, so it usually ends up on 7001. In the browser you can switch Baseline/SDNV live, dispatch or recall EVs, add vehicles, change the sim speed, click a vehicle to follow it, and restart with a new fleet/RSU layout from **Config**. `--mode emu` attaches the same page to a running orchestrator through `sdnv/hub.py`.
 
 Parameters are environment variables with defaults in `sdnv/config.py` (for example `SDNV_NUM_VEHICLES`, `SDNV_NUM_RSUS`, `SDNV_RSU_RANGE`, `SDNV_SCENARIO`, `EMERGENCY_RATE`, `SDNV_BG_MBIT`, `SDNV_HELPER_TCP_LIMIT_TOTAL_MBIT`). They mirror `params_scale_v6.env` from sdnv-mininet-project.
+
+## Public site (Firebase Hosting)
+
+Firebase Hosting serves files only, so there is no Flask on the public site. `tools/build_site.py` builds `dist/` from `dashboard/static/` and packs `sdnv/` and the map into `engine.zip`. In the browser, `browser/worker.js` runs that same Python code with [Pyodide](https://pyodide.org) in a web worker, and `browser/io.js` takes the place of Socket.IO. Every visitor gets a simulation of their own. The first visit downloads about 6 MB from a CDN.
+
+**Deploy:** GitHub → **Actions → Deploy to Firebase Hosting → Run workflow**. It never runs by itself.
+
+The site is `sdnv` in the free (Spark) Firebase project `sdnv-testbed`. The workflow signs in with the `FIREBASE_SERVICE_ACCOUNT` repository secret: the JSON key of a service account that can only deploy (roles: Firebase Hosting Admin, Service Usage Consumer, API Keys Viewer, Cloud Run Viewer).
+
+From your computer:
+
+```bash
+python3 tools/build_site.py
+firebase emulators:start --only hosting       # preview at http://127.0.0.1:5000
+firebase deploy --only hosting
+```
 
 ## Next steps
 
