@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDNV: software-defined networked vehicles on the streets of Athens</title>
+  <meta name="description" content="A live testbed where ambulances and police cars get network priority because they send packets more often. By Eirini Liotou and Nikos Zapantis, Harokopio University of Athens.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/home/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/home/home.css">
+</head>
+<body>
+  <header class="top">
+    <a class="mark" href="/">SDNV</a>
+    <nav aria-label="Main">
+      <a href="#idea">The idea</a>
+      <a href="#testbed">The testbed</a>
+      <a href="#people">People</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <canvas id="heroMap" aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <h1>The network spots the ambulance by how often it talks</h1>
+        <p class="lead">SDNV is a live testbed of software-defined networked vehicles on the real streets of Athens. A dispatched ambulance sends more packets, and that alone earns it priority.</p>
+        <a class="go" href="/dashboard">Open the live testbed</a>
+        <a class="by" href="#people">
+          <span class="faces"><img src="/home/eirini-liotou.jpg" alt="" width="40" height="40"><img src="/home/nikos-zapantis.jpg" alt="" width="40" height="40"></span>
+          <span>By Eirini Liotou and Nikos Zapantis<br>Harokopio University of Athens</span>
+        </a>
+      </div>
+      <p class="osm">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
+    </section>
+
+    <section class="band" id="idea">
+      <div class="wrap">
+        <h2>Nobody tells the network it is an ambulance</h2>
+        <p class="intro">Every vehicle sends the same small packet, called a beacon. The only thing that changes in an emergency is how often. Move the slider and watch the controller make up its mind.</p>
+
+        <div class="demo" id="demo">
+          <div class="strip">
+            <div class="node" id="nVeh">
+              <svg viewBox="0 0 64 44" aria-hidden="true"><path class="body" d="M4 8h36v26H4zM40 16h11l9 10v8H40z"/><path class="glass" d="M44 20h6l5 6H44z"/><path class="cross" d="M19 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z"/><circle cx="16" cy="35" r="6"/><circle cx="48" cy="35" r="6"/></svg>
+              <b>Vehicle</b>
+            </div>
+            <div class="wire" id="wire"></div>
+            <div class="node" id="nRsu">
+              <svg viewBox="0 0 64 44" aria-hidden="true"><path class="line" d="M32 17v25M24 42h16"/><circle cx="32" cy="13" r="4"/><path class="line" d="M23 5a12 12 0 0 0 0 16M41 5a12 12 0 0 1 0 16"/></svg>
+              <b>Roadside unit</b>
+            </div>
+            <div class="wire link" id="link"><span id="linkLabel">best effort</span></div>
+            <div class="node" id="nCtl">
+              <svg viewBox="0 0 64 44" aria-hidden="true"><path class="body" d="M10 5h44v15H10zM10 24h44v15H10z"/><path class="led" d="M16 12.500h4M24 12.500h4M16 31.500h4M24 31.500h4"/></svg>
+              <b>SDN controller</b>
+            </div>
+          </div>
+
+          <div class="controls">
+            <label for="rate">Beacons sent per second <output id="sent" for="rate">1</output></label>
+            <input id="rate" type="range" min="1" max="10" step="1" value="1">
+            <div class="ends"><button type="button" data-rate="1">Normal driving</button><button type="button" data-rate="10">Dispatched</button></div>
+          </div>
+          <div class="reading">
+            <p>Received in the last second <b id="got">0</b></p>
+            <div class="gauge" aria-hidden="true"><i id="bar"></i><s style="left:30%"><em>3 release</em></s><s style="left:50%"><em>5 grant</em></s></div>
+            <p class="verdict" id="verdict" role="status">Best effort, like every other car</p>
+          </div>
+        </div>
+
+        <ol class="steps">
+          <li><h3>The vehicle sends</h3><p>One beacon per second in normal driving. Ten per second when an ambulance or police car is dispatched.</p></li>
+          <li><h3>The roadside unit counts</h3><p>It counts the beacons that arrive from each vehicle. It doesn’t know which ones are emergency vehicles.</p></li>
+          <li><h3>The controller decides</h3><p>It reads the counts five times a second. From 5 beacons per second it grants priority, and below 3 it takes it back.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap" id="priority">
+      <div class="split">
+        <div>
+          <h2>What priority changes on the road</h2>
+          <ul class="effects">
+            <li><b>Its data goes first.</b> Data from other vehicles on the same roadside unit is slowed down to make room.</li>
+            <li><b>Lights turn green.</b> Signals on its route switch before it arrives and hold until it passes.</li>
+            <li><b>Cars move over early.</b> Vehicles ahead get a message instead of waiting to hear the siren.</li>
+          </ul>
+        </div>
+        <table>
+          <caption>One emergency trip, on average, with 30 vehicles on the map</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Without SDNV</th><th scope="col">With SDNV</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Average speed</th><td>51 km/h</td><td>61 km/h</td></tr>
+            <tr><th scope="row">Red lights met</th><td>3.2</td><td>0.3</td></tr>
+            <tr><th scope="row">Network delay</th><td>163 ms</td><td>6 ms</td></tr>
+            <tr><th scope="row">Packets lost</th><td>22%</td><td>0.2%</td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="3">Four simulated runs of 15 minutes each. The network figures come from a model, not from real radios.</td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="band" id="testbed">
+      <div class="wrap">
+        <h2>How the testbed works</h2>
+        <p class="intro">The map is central Athens, built from OpenStreetMap: 313 junctions, 38 km of road counted per direction, and 5 hospitals. Ten roadside units cover about 91% of it.</p>
+        <a class="shot" href="/dashboard">
+          <picture>
+            <source srcset="/home/dashboard-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="/home/dashboard-light.webp" alt="The dashboard: a map of Athens with an ambulance on its route, a red cell around the roadside unit serving it, and live network figures on the right." width="1440" height="900" loading="lazy">
+          </picture>
+        </a>
+        <div class="parts">
+          <div><h3>Traffic</h3><p>Vehicles follow real roads, keep their distance, stop at signals and connect to the nearest roadside unit as they move.</p></div>
+          <div><h3>Network</h3><p>Each roadside unit has limited capacity. When too many vehicles send at once, queues grow and packets are lost.</p></div>
+          <div><h3>Controller</h3><p>One software-defined network controller sees every roadside unit, so priority follows the ambulance from one to the next.</p></div>
+          <div><h3>Dashboard</h3><p>Dispatch an ambulance, switch SDNV on and off, change the beacon rates, and compare what happens.</p></div>
+        </div>
+        <p class="status">The testbed runs as a simulation today. It builds on an earlier version in Mininet-WiFi, a network emulator, and the next step is to connect the two so the network figures are measured instead of modelled.</p>
+        <p class="again"><a class="go" href="/dashboard">Open the live testbed</a></p>
+      </div>
+    </section>
+
+    <section class="wrap" id="people">
+      <h2>Who is behind it</h2>
+      <div class="people">
+        <article>
+          <img src="/home/eirini-liotou.jpg" alt="Eirini Liotou" width="300" height="300" loading="lazy">
+          <div>
+            <h3>Eirini Liotou</h3>
+            <p class="role">Main idea and contributor</p>
+            <p>Assistant Professor at the Department of Informatics and Telematics, Harokopio University of Athens. She works on software-defined and intelligent networks, 6G, software-defined vehicles and V2X communications.</p>
+            <p class="links"><a href="https://eliotou.dit.people.hua.gr/">Website</a> <a href="https://www.linkedin.com/in/eiriniliotou/">LinkedIn</a> <a href="https://scholar.google.gr/citations?user=MmZAGGUAAAAJ&amp;hl=en">Google Scholar</a></p>
+          </div>
+        </article>
+        <article>
+          <img src="/home/nikos-zapantis.jpg" alt="Nikos Zapantis" width="460" height="460" loading="lazy">
+          <div>
+            <h3>Nikos Zapantis</h3>
+            <p class="role">DevOps Engineer and SDNV researcher</p>
+            <p>Supports the project and built the dashboard, its logic and its structure. The work started as a BSc thesis on software-defined vehicles at the same department.</p>
+            <p class="links"><a href="https://nikos-zapantis.web.app/">Website</a> <a href="https://www.linkedin.com/in/nikos-zapantis-734175319/">LinkedIn</a> <a href="https://github.com/NikosZapantis">GitHub</a></p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>SDNV, <a href="https://dit.hua.gr/index.php/en/">Department of Informatics and Telematics</a>, Harokopio University of Athens</span>
+      <a href="https://github.com/NikosZapantis/SDNV">Source code on GitHub</a>
+    </div>
+  </footer>
+  <script src="/home/home.js" defer></script>
+</body>
+</html>

@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SDNV Live Testbed</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="bar">
     <div class="brand">
-      <strong>SDNV</strong><span class="muted" id="mapName">connecting…</span>
+      <a href="/" title="Home page"><strong>SDNV</strong></a><span class="muted" id="mapName">connecting…</span>
     </div>
     <span class="badge" id="modeBadge">—</span>
     <span class="clock" id="clock" title="Simulation time">00:00</span>
@@ -121,6 +122,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""app.py — Flask + Socket.IO dashboard (venv Python).
+"""app.py — home page and live dashboard, Flask + Socket.IO (venv Python).
+
+static/ is served from the root, exactly as a static host would: / is the home page
+(index.html), /dashboard the testbed (dashboard.html).
 
   sim  — steps the world in-process (Runner + NetModel); the config panel restarts it
   emu  — relays a running orchestrator over sdnv/hub.py (HubClient), commands go upstream
@@ -34,7 +37,7 @@ RESTART = {'vehicles': (1, 200), 'emergency': (0, 20), 'rsus': (1, 40), 'rsu_ran
            'seed': (0, 10 ** 6), 'auto_dispatch': (0, 3600), 'beacon_hz': (0.1, 50), 'beacon_ev_hz': (0.1, 50),
            'prio_on_hz': (0.5, 50), 'scenario': None, 'signals': None}
 
-app = Flask(__name__, static_folder='static', static_url_path='/static')
+app = Flask(__name__, static_folder='static', static_url_path='')
 sio = SocketIO(app, async_mode='threading')
 backend = None
 
@@ -125,6 +128,11 @@ def _free_port(host, port, tries=20):
 @app.route('/')
 def index():
     return app.send_static_file('index.html')
+
+
+@app.route('/dashboard')
+def dashboard():
+    return app.send_static_file('dashboard.html')
 
 
 @sio.on('connect')
