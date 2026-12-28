@@ -6,15 +6,117 @@
   <title>Page not found | SDNV</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/home/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/home/home.css">
+  <style>
+    .lost { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .streets { width: min(1000px, 100%); overflow: visible; }
+    .streets path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .side { stroke: var(--road); stroke-width: 3; opacity: .55; }
+    .digit { stroke: var(--road); stroke-width: 40; }
+    .lane { stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 14 13; }
+    .cell { fill: var(--net); fill-opacity: .05; stroke: var(--net); stroke-opacity: .35; transition: fill .3s, stroke .3s, fill-opacity .3s; }
+    .unit { fill: var(--net); transition: fill .3s; }
+    .serving .cell { fill: var(--em); fill-opacity: .12; stroke: var(--em); stroke-opacity: .7; }
+    .serving .unit { fill: var(--em); }
+    .ring { fill: none; stroke-width: 2; }
+    .dot { stroke: var(--paper); stroke-width: 3; }
+    .lost h1 { position: relative; margin-top: 8px; font-size: clamp(2rem, 4.6vw, 3.4rem); }
+    .lost .lead { position: relative; overflow-wrap: anywhere; }
+    .lost code { font: inherit; font-weight: 700; color: var(--ink); }
+    .ways { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
+    .alt { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+    .alt:hover { background: var(--band); }
+    @media (max-width: 700px) { .streets { width: 126%; } .ways .go { margin-top: 16px; } .ways .go:first-child { margin-top: 28px; } }
+  </style>
 </head>
 <body>
-  <main class="hero">
-    <div class="hero-copy">
-      <h1>This road isn’t on the map</h1>
-      <p class="lead">The page you asked for doesn’t exist.</p>
+  <header class="top">
+    <a class="mark" href="/">SDNV</a>
+    <nav aria-label="Main">
+      <a href="/#idea">The idea</a>
+      <a href="/#testbed">The testbed</a>
+      <a href="/#people">People</a>
+    </nav>
+  </header>
+
+  <main class="hero lost">
+    <!-- 404 as streets: the ambulance drives through all three digits, two cars pass on the side roads -->
+    <svg class="streets" id="streets" viewBox="0 0 1000 385" role="img" aria-label="404">
+      <path class="side" d="M-900 180H1900M-900 -30L330 -70L1900 20M-900 345L620 318L1900 370M330 -70L345 324M668 -58L655 319"/>
+      <circle class="cell" cx="500" cy="155" r="215"/>
+      <g id="digits">
+        <path d="M250 270V40L120 180H290"/>
+        <path d="M400 130A100 90 0 0 1 600 130V180A100 90 0 0 1 400 180Z"/>
+        <path d="M840 270V40L710 180H880"/>
+      </g>
+      <circle class="unit" cx="500" cy="155" r="8"/>
+      <g id="traffic"></g>
+    </svg>
+    <h1>This road isn’t on the map</h1>
+    <p class="lead">There is no page at <code id="path">this address</code>. It may be mistyped, or the page may have moved.</p>
+    <div class="ways">
       <a class="go" href="/">Go to the home page</a>
+      <a class="go alt" href="/dashboard">Open the live testbed</a>
     </div>
   </main>
+
+  <script>
+    'use strict';
+    (() => {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.getElementById('streets'), digits = document.getElementById('digits'), traffic = document.getElementById('traffic');
+      const add = (parent, tag, attrs) => {
+        const el = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        parent.append(el);
+        return el;
+      };
+
+      let path = location.pathname;
+      try { path = decodeURI(path); } catch { /* badly encoded address: show it as it is */ }
+      document.getElementById('path').textContent = path.length > 60 ? path.slice(0, 59) + '…' : path;
+
+      // road surface first, lane markings on top of all of them
+      for (const cls of ['digit', 'lane']) for (const p of [...digits.querySelectorAll('path:not([class])')]) add(digits, 'path', { class: cls, d: p.getAttribute('d') });
+      digits.querySelectorAll('path:not([class])').forEach((p) => p.remove());
+
+      // same rates as the testbed: a car sends 1 beacon per second, a dispatched ambulance 10
+      const vehicle = (d, speed, hz, r, color, reach, start) => {
+        const route = document.createElementNS(NS, 'path');
+        route.setAttribute('d', d);
+        const g = add(traffic, 'g', {});
+        const rings = Array.from({ length: hz }, () => add(g, 'circle', { class: 'ring', stroke: color }));
+        add(g, 'circle', { class: 'dot', r, fill: color });
+        const length = route.getTotalLength();
+        return (t) => {
+          const p = route.getPointAtLength((start * length + speed * t) % length);
+          g.setAttribute('transform', `translate(${p.x} ${p.y})`);
+          rings.forEach((ring, k) => {
+            const age = ((k + (t * hz) % 1) / hz);
+            ring.setAttribute('r', r + reach * age);
+            ring.setAttribute('opacity', .7 * (1 - age));
+          });
+          return p;
+        };
+      };
+      const cars = [
+        vehicle('M-900 -30L330 -70L1900 20', 70, 1, 7, 'var(--ink-2)', 46, .42),
+        vehicle('M1900 370L620 318L-900 345', 80, 1, 7, 'var(--ink-2)', 46, .4),
+      ];
+      const ambulance = vehicle('M-500 180H120L250 40V180H400V130A100 90 0 0 1 600 130V180H710L840 40V180H1500', 170, 10, 13, 'var(--em)', 62, .25);
+
+      const draw = (t) => {
+        cars.forEach((car) => car(t));
+        const p = ambulance(t);
+        svg.classList.toggle('serving', Math.hypot(p.x - 500, p.y - 155) < 215);
+      };
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      draw(still ? 4.2 : 0);
+      if (still) return;
+      const t0 = performance.now();
+      requestAnimationFrame(function frame(now) { draw(Math.max(0, now - t0) / 1000); requestAnimationFrame(frame); });
+    })();
+  </script>
 </body>
 </html>

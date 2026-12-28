@@ -113,6 +113,11 @@ def dashboard():
     return app.send_static_file('dashboard.html')
 
 
+@app.errorhandler(404)
+def not_found(_error):
+    return app.send_static_file('404.html'), 404
+
+
 @sio.on('connect')
 def on_connect():
     for kind in ('link', 'init', 'stats'):
