@@ -18,6 +18,7 @@ The goal is one dashboard with a real OpenStreetMap map. Vehicles drive on real 
 | Real-time runner and orchestrator↔dashboard link (`sdnv/runner.py`, `sdnv/hub.py`) | done |
 | Headless baseline-vs-SDNV sweep (`sdnv/batch.py`) | done |
 | Dashboard: Leaflet map, KPIs, latency chart, controls, config panel (`dashboard/`) | done (sim; emu relay ready) |
+| Home page: the idea, how the testbed works, the people (`dashboard/static/index.html`, `home/`) | done |
 | `run.sh` (`sim \| stop \| batch`) / `install.sh` (dashboard venv) | done |
 | Ryu controller, vehicle `tc` policy script, in-vehicle MQTT agent | next |
 | Emulation orchestrator (Mininet-WiFi driven by the world engine), `run.sh emu` | next |
@@ -95,7 +96,9 @@ python3 tools/fetch_map.py --bbox 37.9705,23.7220,37.9875,23.7520 \
 
 The bundled map covers about 2.6 × 1.9 km with 313 junctions, 38 km of directed roads and 5 hospitals. With the defaults it gets 10 RSUs at 400 m range (about 91% road coverage) and 35 signals.
 
-The dashboard listens on `SDNV_DASH_PORT` (7000) and moves to the next free port if it's taken. On macOS the AirPlay Receiver holds 7000, so it usually ends up on 7001. In the browser you can switch Baseline/SDNV live, dispatch or recall EVs, add vehicles, change the sim speed, click a vehicle to follow it, and restart with a new fleet/RSU layout from **Config**. `--mode emu` attaches the same page to a running orchestrator through `sdnv/hub.py`.
+The home page is at `/` and the dashboard at `/dashboard`. The map behind the home page comes from `maps/athens.json`; rebuild it with `python3 tools/home_map.py` after changing the map.
+
+The server listens on `SDNV_DASH_PORT` (7000) and moves to the next free port if it's taken. On macOS the AirPlay Receiver holds 7000, so it usually ends up on 7001. In the browser you can switch Baseline/SDNV live, dispatch or recall EVs, add vehicles, change the sim speed, click a vehicle to follow it, and restart with a new fleet/RSU layout from **Config**. `--mode emu` attaches the same page to a running orchestrator through `sdnv/hub.py`.
 
 Parameters are environment variables with defaults in `sdnv/config.py` (for example `SDNV_NUM_VEHICLES`, `SDNV_NUM_RSUS`, `SDNV_RSU_RANGE`, `SDNV_SCENARIO`, `EMERGENCY_RATE`, `SDNV_BG_MBIT`, `SDNV_HELPER_TCP_LIMIT_TOTAL_MBIT`). They mirror `params_scale_v6.env` from sdnv-mininet-project.
 
