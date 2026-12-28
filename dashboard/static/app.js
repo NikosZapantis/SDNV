@@ -414,7 +414,7 @@ sock.on('stats', (s) => {
   drawChart();
 });
 sock.on('event', onEvent);
-sock.on('link', (l) => banner(l.state === 'connected' ? '' : `Waiting for the emulation hub at ${l.hub}…`));
+sock.on('link', (l) => banner(l.state === 'connected' ? '' : l.text || `Waiting for the emulation hub at ${l.hub}…`));
 sock.on('connect', () => banner(''));
 sock.on('disconnect', () => banner('Dashboard server disconnected, reconnecting…'));
 

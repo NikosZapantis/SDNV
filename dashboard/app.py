@@ -32,11 +32,6 @@ from sdnv.netmodel import NetModel           # noqa: E402
 from sdnv.runner import Runner               # noqa: E402
 from sdnv.world import World                 # noqa: E402
 
-# config-panel keys a sim restart accepts, with sane bounds for an interactive map
-RESTART = {'vehicles': (1, 200), 'emergency': (0, 20), 'rsus': (1, 40), 'rsu_range': (50, 1500),
-           'seed': (0, 10 ** 6), 'auto_dispatch': (0, 3600), 'beacon_hz': (0.1, 50), 'beacon_ev_hz': (0.1, 50),
-           'prio_on_hz': (0.5, 50), 'scenario': None, 'signals': None}
-
 app = Flask(__name__, static_folder='static', static_url_path='')
 sio = SocketIO(app, async_mode='threading')
 backend = None
@@ -69,7 +64,7 @@ class Sim:
 
     def command(self, cmd):
         if cmd.get('op') == 'restart':
-            self.start(_clean(cmd.get('config') or {}))
+            self.start(config.clean(cmd.get('config') or {}))
         elif self.runner:
             self.runner.submit(cmd)
 
@@ -94,23 +89,6 @@ class Relay:
     def command(self, cmd):
         if cmd.get('op') != 'restart':            # the testbed is restarted with run.sh, not from the browser
             self.client.send(cmd)
-
-
-def _clean(raw):
-    out = {}
-    for key, bounds in RESTART.items():
-        val = raw.get(key)
-        if val in (None, ''):
-            continue
-        if bounds is None:
-            out[key] = str(val)
-            continue
-        try:
-            num = type(config.PARAMS[key][1])(float(val))
-        except (TypeError, ValueError):
-            continue
-        out[key] = max(bounds[0], min(bounds[1], num))
-    return out
 
 
 def _free_port(host, port, tries=20):

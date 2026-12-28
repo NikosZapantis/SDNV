@@ -6,7 +6,8 @@ sim speed) → let the backend react (NetModel or the live testbed) → emit
   frame  ~5 Hz (positions, signal states, ECM cells)
   stats  ~1 Hz (vehicles, RSUs, KPIs, controller, missions)
   event  as they happen
-through a single `emit(kind, data)` callback (Socket.IO or the TCP hub).
+through a single `emit(kind, data)` callback (Socket.IO, the TCP hub or, on the
+public site, a web worker: sdnv/browser.py).
 """
 
 import queue
@@ -72,27 +73,35 @@ class Runner:
                 for e in events:
                     self.emit('event', e)
 
+    def start(self):
+        self.emit('init', self.init_msg())
+        self._next_frame = self._next_stats = time.monotonic()
+
+    def turn(self):
+        """One pass of the loop, due every DT of real time."""
+        while not self.cmds.empty():
+            try:
+                self._apply(self.cmds.get_nowait())
+            except Exception as e:                           # a bad command must not kill the loop
+                self.world.log(f'command failed: {e}', 'warn')
+        if not self.paused:
+            self._acc += self.speed
+            n, self._acc = int(self._acc), self._acc - int(self._acc)
+            self._step(n)
+        now = time.monotonic()
+        if now >= self._next_frame:
+            self.emit('frame', self.world.frame())
+            self._next_frame = max(self._next_frame + self.frame_dt, now)
+        if now >= self._next_stats:
+            self.emit('stats', self.stats_msg())
+            self._next_stats = max(self._next_stats + self.stats_dt, now)
+
     def run(self, stop):
         """Real-time loop until `stop` (threading.Event) is set."""
-        self.emit('init', self.init_msg())
-        tick = next_frame = next_stats = time.monotonic()
+        self.start()
+        tick = time.monotonic()
         while not stop.is_set():
-            while not self.cmds.empty():
-                try:
-                    self._apply(self.cmds.get_nowait())
-                except Exception as e:                       # a bad command must not kill the loop
-                    self.world.log(f'command failed: {e}', 'warn')
-            if not self.paused:
-                self._acc += self.speed
-                n, self._acc = int(self._acc), self._acc - int(self._acc)
-                self._step(n)
-            now = time.monotonic()
-            if now >= next_frame:
-                self.emit('frame', self.world.frame())
-                next_frame = max(next_frame + self.frame_dt, now)
-            if now >= next_stats:
-                self.emit('stats', self.stats_msg())
-                next_stats = max(next_stats + self.stats_dt, now)
+            self.turn()
             tick += DT
             delay = tick - time.monotonic()
             if delay > 0:
