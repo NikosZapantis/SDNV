@@ -122,6 +122,25 @@ button:disabled { opacity: .45; cursor: default; }
   padding: 6px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
 }
 
+.guide {
+  position: absolute; top: 12px; right: 12px; z-index: 550; width: min(310px, calc(100% - 24px)); padding: 12px 14px;
+  border-radius: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 18px rgba(0, 0, 0, .14);
+}
+.guide-h { display: flex; justify-content: space-between; align-items: center; }
+.guide h2 { font-size: 15px; }
+.guide ol { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.guide li { position: relative; padding: 5px 0 5px 30px; color: var(--muted); counter-increment: step; }
+.guide li::before {
+  content: counter(step); position: absolute; left: 0; top: 4px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface-2); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 20px; text-align: center;
+}
+.guide li.now { color: var(--ink); }
+.guide li.now::before { background: var(--accent); color: #fff; }
+.guide li.done::before { content: "✓"; background: var(--good); color: #fff; }
+.guide li button { margin-left: 4px; }
+.guide p { margin: 8px 0 0; }
+.guide a { color: inherit; font-weight: 600; }
+
 /* ── map layers ────────────────────────────────────────────── */
 .leaflet-tile-pane { filter: grayscale(.75) contrast(.8) brightness(1.08); opacity: .8; }
 @media (prefers-color-scheme: dark) {

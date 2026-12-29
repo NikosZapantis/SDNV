@@ -379,6 +379,28 @@ dlg.addEventListener('close', () => {
   cmd('restart', { config });
 });
 
+// ── first-visit guide: each step is ticked when it really happens ────────
+const GUIDE_KEY = 'sdnv-guide';
+let guideStep = 0;                      // steps done; 3 = finished
+try { if (localStorage.getItem(GUIDE_KEY)) guideStep = -1; } catch { /* storage blocked: show it every time */ }
+
+function guide(done) {
+  if (guideStep < 0 || done !== guideStep + 1) return;
+  guideStep = done;
+  document.querySelectorAll('#guide li').forEach((li, i) => { li.className = i < done ? 'done' : i === done ? 'now' : ''; });
+  $('#guideGo').hidden = done > 0;
+  $('#guideEnd').hidden = done < 3;
+}
+function closeGuide() {
+  guideStep = -1;
+  $('#guide').hidden = true;
+  try { localStorage.setItem(GUIDE_KEY, '1'); } catch { /* storage blocked */ }
+}
+$('#guide').hidden = guideStep < 0;
+document.querySelector('#guide li').className = 'now';
+$('#guideGo').addEventListener('click', () => cmd('dispatch'));
+$('#guideClose').addEventListener('click', closeGuide);
+
 // ── socket ───────────────────────────────────────────────────────────────
 function banner(text) {
   const b = $('#linkBanner');
@@ -412,6 +434,9 @@ sock.on('stats', (s) => {
   renderTab();
   renderSel();
   drawChart();
+  if (s.vehicles.some((v) => v.siren)) guide(1);
+  if (s.vehicles.some((v) => v.beacon && v.beacon.prio)) guide(2);
+  if (s.missions.some((m) => m.active && m.scenario === 'baseline')) guide(3);
 });
 sock.on('event', onEvent);
 sock.on('link', (l) => banner(l.state === 'connected' ? '' : l.text || `Waiting for the emulation hub at ${l.hub}…`));
