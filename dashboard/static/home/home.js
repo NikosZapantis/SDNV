@@ -16,10 +16,30 @@ function whileVisible(el, frame) {
   }).observe(el);
 }
 
+/** The palette of home.css as plain values, for the canvases. */
+function themeColors() {
+  const css = getComputedStyle(document.documentElement);
+  return Object.fromEntries(['road', 'net', 'em', 'em-ink', 'ink', 'ink-2', 'paper', 'surface'].map((n) => [n, css.getPropertyValue('--' + n).trim()]));
+}
+
+/** Stroke the street map; `px` is one screen pixel in map metres. */
+function strokeRoads(c, roads, color, px) {
+  c.strokeStyle = color; c.lineJoin = c.lineCap = 'round';
+  for (const [rank, lines] of Object.entries(roads)) {
+    c.lineWidth = [0, 1.3, 2, 3.2][rank] * px;
+    c.globalAlpha = [0, .6, .8, 1][rank];
+    c.beginPath();
+    for (const l of lines) { c.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) c.lineTo(l[i], l[i + 1]); }
+    c.stroke();
+  }
+}
+
+const mapFile = fetch('/home/athens-map.json').then((r) => r.json());
+
 // ── hero map ───────────────────────────────────────────────────────────────
 async function heroMap() {
   const cv = $('#heroMap'), ctx = cv.getContext('2d');
-  const m = await (await fetch('/home/athens-map.json')).json();
+  const m = await mapFile;
   const [mw, mh] = m.size;
 
   // a closed loop of points → position and heading at any distance along it
@@ -47,20 +67,12 @@ async function heroMap() {
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     scale = Math.max(W / mw, H / mh) * 1.04;
-    const css = getComputedStyle(document.documentElement);
-    color = Object.fromEntries(['road', 'net', 'em', 'ink-2', 'paper'].map((n) => [n, css.getPropertyValue('--' + n).trim()]));
+    color = themeColors();
     roads = document.createElement('canvas');
     roads.width = mw * scale * dpr; roads.height = mh * scale * dpr;
     const r = roads.getContext('2d');
     r.scale(scale * dpr, scale * dpr);
-    r.strokeStyle = color.road; r.lineJoin = r.lineCap = 'round';
-    for (const [rank, lines] of Object.entries(m.roads)) {
-      r.lineWidth = [0, 1.3, 2, 3.2][rank] / scale;
-      r.globalAlpha = [0, .6, .8, 1][rank];
-      r.beginPath();
-      for (const l of lines) { r.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) r.lineTo(l[i], l[i + 1]); }
-      r.stroke();
-    }
+    strokeRoads(r, m.roads, color.road, 1 / scale);
   }
 
   // keep the ambulance in view where the screen shows only part of the map (phones)
@@ -161,5 +173,10 @@ function beaconDemo() {
   });
 }
 
+// the top bar gets a background once the page moves under it
+const topBar = () => $('.top').classList.toggle('moved', scrollY > 8);
+addEventListener('scroll', topBar, { passive: true });
+
+topBar();
 beaconDemo();
 heroMap();

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SDNV: software-defined networked vehicles on the streets of Athens</title>
-  <meta name="description" content="A live testbed where ambulances and police cars get network priority because they send packets more often. By Eirini Liotou and Nikos Zapantis, Harokopio University of Athens.">
+  <meta name="description" content="A live testbed where ambulances and police cars get network priority because they send packets more often. By Nikolaos Zapantis, with Eirini Liotou and Michael Xevgenis.">
+  <meta name="author" content="Nikolaos Zapantis">
   <link rel="canonical" href="https://sdnv.web.app/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sdnv.web.app/">
@@ -20,8 +21,9 @@
   <header class="top">
     <a class="mark" href="/">SDNV</a>
     <nav aria-label="Main">
-      <a href="#idea">The idea</a>
-      <a href="#testbed">The testbed</a>
+      <a href="#idea">Idea</a>
+      <a href="#today">Race</a>
+      <a href="#testbed">Testbed</a>
       <a href="#people">People</a>
     </nav>
   </header>
@@ -32,10 +34,13 @@
       <div class="hero-copy">
         <h1>The network spots the ambulance by how often it talks</h1>
         <p class="lead">SDNV is a live testbed of software-defined networked vehicles on the real streets of Athens. A dispatched ambulance sends more packets, and that alone earns it priority.</p>
-        <a class="go" href="/dashboard">Open the live testbed</a>
+        <div class="ways">
+          <a class="go" href="/dashboard">Open the live testbed</a>
+          <a class="go alt" id="heroRace" href="#today">Play today’s race</a>
+        </div>
         <a class="by" href="#people">
-          <span class="faces"><img src="/home/eirini-liotou.jpg" alt="" width="40" height="40"><img src="/home/nikos-zapantis.jpg" alt="" width="40" height="40"></span>
-          <span>By Eirini Liotou and Nikos Zapantis<br>Harokopio University of Athens</span>
+          <span class="faces"><img src="/home/nikos-zapantis.jpg" alt="" width="56" height="56"><img src="/home/eirini-liotou.jpg" alt="" width="40" height="40"><img src="/home/michael-xevgenis.jpg" alt="" width="40" height="40"></span>
+          <span>By <b>Nikolaos Zapantis</b><br>with Eirini Liotou and Michael Xevgenis</span>
         </a>
       </div>
       <p class="osm">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
@@ -84,8 +89,47 @@
       </div>
     </section>
 
-    <section class="wrap" id="priority">
-      <div class="split">
+    <section class="wrap" id="today">
+      <h2>Today’s ambulance race</h2>
+      <p class="intro">Every day brings a new ambulance trip across Athens. It runs twice from exactly the same traffic, once with SDNV and once without. Guess how much time SDNV saves, then watch.</p>
+
+      <div class="race" id="race">
+        <canvas id="raceMap" aria-hidden="true"></canvas>
+        <div class="panel">
+          <p class="trip" id="raceTrip">Loading today’s trip…</p>
+          <div class="lane with" id="laneWith"><b>With SDNV</b><output>0:00</output><div class="track"><i></i></div><small>Ready</small></div>
+          <div class="lane" id="laneWithout"><b>Without SDNV</b><output>0:00</output><div class="track"><i></i></div><small>Ready</small></div>
+
+          <form class="turn" id="raceGuess">
+            <label for="guess">How much time will SDNV save? <output id="guessOut" for="guess">20 s</output></label>
+            <input id="guess" type="range" min="0" max="70" step="1" value="20">
+            <button class="go">Start the race</button>
+          </form>
+          <div class="turn" id="raceRun" hidden>
+            <p id="raceYour"></p>
+            <button class="plain" type="button" id="raceSkip">Skip to the end</button>
+          </div>
+          <div class="turn" id="raceResult" role="status" hidden>
+            <p class="gain" id="raceGain"></p>
+            <p id="raceVerdict"></p>
+            <p id="raceWhy"></p>
+            <div class="row">
+              <button class="plain strong" type="button" id="raceShare">Share your result</button>
+              <button class="plain" type="button" id="raceAgain">Watch again</button>
+              <button class="plain" type="button" id="raceMore">Extra race</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <dl class="score" id="raceScore" hidden>
+        <div><dt>Streak</dt><dd id="scoreStreak"></dd></div>
+        <div><dt>Races played</dt><dd id="scorePlayed"></dd></div>
+        <div><dt>You are off by, on average</dt><dd id="scoreOff"></dd></div>
+        <p>A new race starts at midnight. Your score is saved only in this browser.</p>
+      </dl>
+      <p class="fine">The trips are recordings of the testbed’s simulation with 30 vehicles, played back in about 15 seconds. They are not picked by hand, so on some days SDNV saves almost nothing.</p>
+
+      <div class="split" id="priority">
         <div>
           <h2>What priority changes on the road</h2>
           <ul class="effects">
@@ -124,7 +168,7 @@
           <div><h3>Controller</h3><p>One software-defined network controller sees every roadside unit, so priority follows the ambulance from one to the next.</p></div>
           <div><h3>Dashboard</h3><p>Dispatch an ambulance, switch SDNV on and off, change the beacon rates, and compare what happens.</p></div>
         </div>
-        <p class="status">The testbed runs as a simulation today. It builds on an earlier version in Mininet-WiFi, a network emulator, and the next step is to connect the two so the network figures are measured instead of modelled.</p>
+        <p class="status">The testbed runs as a simulation today. It builds on the <a href="https://github.com/mxevgenis/sdnv-mininet-project">first version</a> by Michael Xevgenis in Mininet-WiFi, a network emulator, and the next step is to connect the two so the network figures are measured instead of modelled.</p>
         <p class="again"><a class="go" href="/dashboard">Open the live testbed</a></p>
       </div>
     </section>
@@ -132,6 +176,15 @@
     <section class="wrap" id="people">
       <h2>Who is behind it</h2>
       <div class="people">
+        <article class="main">
+          <img src="/home/nikos-zapantis.jpg" alt="Nikolaos Zapantis" width="460" height="460" loading="lazy">
+          <div>
+            <h3>Nikolaos Zapantis</h3>
+            <p class="role">Main contributor, DevOps Engineer and SDNV researcher</p>
+            <p>Built this testbed: the traffic simulation, the priority that comes from packet frequency, the dashboard and this website. The work started as a BSc thesis on software-defined vehicles at Harokopio University of Athens.</p>
+            <p class="links"><a href="https://nikos-zapantis.web.app/">Website</a> <a href="https://www.linkedin.com/in/nikos-zapantis-734175319/">LinkedIn</a> <a href="https://github.com/NikosZapantis">GitHub</a></p>
+          </div>
+        </article>
         <article>
           <img src="/home/eirini-liotou.jpg" alt="Eirini Liotou" width="300" height="300" loading="lazy">
           <div>
@@ -142,12 +195,12 @@
           </div>
         </article>
         <article>
-          <img src="/home/nikos-zapantis.jpg" alt="Nikos Zapantis" width="460" height="460" loading="lazy">
+          <img src="/home/michael-xevgenis.jpg" alt="Michael Xevgenis" width="400" height="400" loading="lazy">
           <div>
-            <h3>Nikos Zapantis</h3>
-            <p class="role">DevOps Engineer and SDNV researcher</p>
-            <p>Supports the project and built the dashboard, its logic and its structure. The work started as a BSc thesis on software-defined vehicles at the same department.</p>
-            <p class="links"><a href="https://nikos-zapantis.web.app/">Website</a> <a href="https://www.linkedin.com/in/nikos-zapantis-734175319/">LinkedIn</a> <a href="https://github.com/NikosZapantis">GitHub</a></p>
+            <h3>Michael Xevgenis</h3>
+            <p class="role">Author of the first SDNV version</p>
+            <p>Built the first SDNV testbed in Mininet-WiFi, with a software-defined network controller, traffic rules inside the vehicles and measured experiments. This project builds on it.</p>
+            <p class="links"><a href="https://github.com/mxevgenis/sdnv-mininet-project">First version on GitHub</a> <a href="https://www.linkedin.com/in/michael-xevgenis-4b85659a/">LinkedIn</a></p>
           </div>
         </article>
       </div>
@@ -161,5 +214,6 @@
     </div>
   </footer>
   <script src="/home/home.js" defer></script>
+  <script src="/home/race.js" defer></script>
 </body>
 </html>
