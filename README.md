@@ -4,10 +4,16 @@
 
 A live map of software-defined networked vehicles. It merges two earlier projects:
 
-- **sdnv-mininet-project**: the Mininet-WiFi testbed. RSU access points, a Ryu controller that prioritises emergency traffic, vehicle-side `tc` policies (baseline vs SDNV) and the KPIs (latency, throughput, suppression, policy reaction time, EMAPT).
-- **Software-Defined-Vehicles-Mininet-MQTT**: the Flask + Socket.IO dashboard, the in-vehicle MQTT agents and the EV battery model.
+- **[sdnv-mininet-project](https://github.com/mxevgenis/sdnv-mininet-project)** by Michael Xevgenis, the first version of SDNV: the Mininet-WiFi testbed. RSU access points, a Ryu controller that prioritises emergency traffic, vehicle-side `tc` policies (baseline vs SDNV) and the KPIs (latency, throughput, suppression, policy reaction time, EMAPT).
+- **[Software-Defined-Vehicles-Mininet-MQTT](https://github.com/NikosZapantis/Software-Defined-Vehicles-Mininet-MQTT)** by Nikolaos Zapantis: the Flask + Socket.IO dashboard, the in-vehicle MQTT agents and the EV battery model.
 
 The goal is one dashboard with a real OpenStreetMap map. Vehicles drive on real roads, RSUs cover the area, and emergency vehicles get priority both on the road and in the network.
+
+## People
+
+- **[Nikolaos Zapantis](https://nikos-zapantis.web.app/)**, main contributor: this testbed, the priority from packet frequency, the dashboard and the website.
+- **[Eirini Liotou](https://eliotou.dit.people.hua.gr/)**, Assistant Professor at Harokopio University of Athens: main idea and contributor.
+- **[Michael Xevgenis](https://www.linkedin.com/in/michael-xevgenis-4b85659a/)**: author of the first SDNV version.
 
 ## Status
 
@@ -21,7 +27,7 @@ The goal is one dashboard with a real OpenStreetMap map. Vehicles drive on real 
 | Public site without a server: the simulation in the browser (`sdnv/browser.py`, `dashboard/static/browser/`) | done |
 | Headless baseline-vs-SDNV sweep (`sdnv/batch.py`) | done |
 | Dashboard: Leaflet map, KPIs, latency chart, controls, config panel (`dashboard/`) | done (sim; emu relay ready) |
-| Home page: the idea, how the testbed works, the people (`dashboard/static/index.html`, `home/`) | done |
+| Home page: the idea, the daily race, how the testbed works, the people (`dashboard/static/index.html`, `home/`) | done |
 | `run.sh` (`sim \| stop \| batch`) / `install.sh` (dashboard venv) | done |
 | Ryu controller, vehicle `tc` policy script, in-vehicle MQTT agent | next |
 | Emulation orchestrator (Mininet-WiFi driven by the world engine), `run.sh emu` | next |
@@ -100,6 +106,8 @@ python3 tools/fetch_map.py --bbox 37.9705,23.7220,37.9875,23.7520 \
 The bundled map covers about 2.6 × 1.9 km with 313 junctions, 38 km of directed roads and 5 hospitals. With the defaults it gets 10 RSUs at 400 m range (about 91% road coverage) and 35 signals.
 
 The home page is at `/` and the dashboard at `/dashboard`. The map behind the home page comes from `maps/athens.json`; rebuild it with `python3 tools/home_map.py` after changing the map.
+
+**Daily race:** the home page shows one ambulance trip per day, run twice from the same traffic (baseline and SDNV), and visitors guess the seconds saved. `python3 tools/races.py` records the 90 trips in `home/races.json` (about half a minute). Run it again after changing the map or the simulation. Seeds 1 to 90 are used in order, with none left out. Scores stay in the visitor's browser.
 
 The server listens on `SDNV_DASH_PORT` (7000) and moves to the next free port if it's taken. On macOS the AirPlay Receiver holds 7000, so it usually ends up on 7001. In the browser you can switch Baseline/SDNV live, dispatch or recall EVs, add vehicles, change the sim speed, click a vehicle to follow it, and restart with a new fleet/RSU layout from **Config**. `--mode emu` attaches the same page to a running orchestrator through `sdnv/hub.py`.
 
